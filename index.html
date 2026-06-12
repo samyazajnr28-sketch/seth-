@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Samyaza - Quantum Video Network</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #020208;
+      color: #e2e8f0;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #network-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    #app-container {
+      width: 100%;
+      max-width: 420px;
+      height: 92vh;
+      background: rgba(10, 10, 25, 0.85);
+      border: 1px solid #1e293b;
+      box-shadow: 0 0 30px rgba(0, 242, 254, 0.15);
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+      z-index: 2;
+      backdrop-filter: blur(10px);
+    }
+
+    .app-header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      background: linear-gradient(to bottom, rgba(2,2,8,0.9), transparent);
+    }
+    .app-header h1 {
+      font-size: 18px;
+      letter-spacing: 3px;
+      color: #00f2fe;
+      text-shadow: 0 0 8px #00f2fe;
+    }
+    .dev-tag {
+      font-size: 10px;
+      color: #64748b;
+      text-transform: uppercase;
+    }
+
+    #feed {
+      width: 100%;
+      height: 100%;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+    }
+    #feed::-webkit-scrollbar { display: none; }
+
+    .video-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .sidebar {
+      position: absolute;
+      bottom: 100px;
+      right: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      z-index: 5;
+    }
+    .action-btn {
+      width: 45px;
+      height: 45px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid #00f2fe;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      font-size: 16px;
+      color: #fff;
+      transition: 0.2s;
+    }
+    .action-btn:hover {
+      box-shadow: 0 0 12px #00f2fe;
+      transform: scale(1.05);
+    }
+    .action-btn span {
+      font-size: 9px;
+      color: #94a3b8;
+      margin-top: 2px;
+      position: absolute;
+      bottom: -16px;
+    }
+
+    .video-footer {
+      position: absolute;
+      bottom: 25px;
+      left: 15px;
+      right: 70px;
+      z-index: 5;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 12px;
+      border-radius: 8px;
+      border-left: 3px solid #00f2fe;
+    }
+    .creator-node {
+      color: #00f2fe;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+    .sub-badge {
+      font-size: 9px;
+      background: #4f46e5;
+      color: white;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .video-footer p {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    #profile-panel {
+      position: absolute;
+      bottom: -100%;
+      left: 0;
+      width: 100%;
+      background: #0f172a;
+      border-top: 2px solid #00f2fe;
+      border-radius: 16px 16px 0 0;
+      padding: 25px;
+      z-index: 20;
+      transition: bottom 0.3s cubic-bezier(0.1, 0.7, 0.1, 1);
+    }
+    #profile-panel.active { bottom: 0; }
+    .close-panel {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      cursor: pointer;
+      color: #64748b;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 20px;
+      border-top: 1px solid #1e293b;
+      padding-top: 15px;
+    }
+    .stat-box { text-align: center; }
+    .stat-val { font-size: 18px; color: #00f2fe; font-weight: bold; }
+    .stat-lbl { font-size: 11px; color: #64748b; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+
+  <canvas id="network-canvas"></canvas>
+
+  <div id="app-container">
+    <div class="app-header">
+      <h1>SAMYAZA</h1>
+      <div class="dev-tag">Dev: Seth</div>
+    </div>
+
+    <div id="feed"></div>
+
+    <div id="profile-panel">
+      <div class="close-panel" onclick="togglePanel(false)">[X] CLOSE</div>
+      <h2 id="panel-name" style="color: #00f2fe;">@username</h2>
+      <p style="margin-top: 5px;">Node Status: <span id="panel-sub" class="sub-badge">Loading</span></p>
+      
+      <div class="stat-row">
+        <div class="stat-box">
+          <div id="panel-followers" class="stat-val">0</div>
+          <div class="stat-lbl">Followers</div>
+        </div>
+        <div class="stat-box">
+          <div id="panel-following" class="stat-val">0</div>
+          <div class="stat-lbl">Following</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('network-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.vx = (Math.random() - 0.5) * 0.6;
+        this.vy = (Math.random() - 0.5) * 0.6;
+        this.radius = Math.random() * 2 + 1;
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+        if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+      }
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#00f2fe';
+        ctx.fill();
+      }
+    }
+
+    for (let i = 0; i < 65; i++) particles.push(new Particle());
+
+    function animateNetwork() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.update();
+        p.draw();
+      });
+      
+      ctx.strokeStyle = 'rgba(0, 242, 254, 0.07)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          let dist = Math.hypot(particles[i].x - particles[j].x, particles[i].y - particles[j].y);
+          if (dist < 120) {
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(animateNetwork);
+    }
+    animateNetwork();
+
+    async function initSamyaza() {
+      const response = await fetch('videos.json');
+      const videoItems = await response.json();
+      const feed = document.getElementById('feed');
+
+      videoItems.forEach(item => {
+        const wrap = document.createElement('div');
+        wrap.classList.add('video-container');
+        
+        wrap.innerHTML = `
+          <video src="${item.url}" loop muted playsinline></video>
+          <div class="sidebar">
+            <div class="action-btn">⚡<span>${item.likes}</span></div>
+            <div class="action-btn" onclick="openProfile('${item.author}', '${item.followers}', '${item.following}', '${item.subscription}')">👁️</div>
+          </div>
+          <div class="video-footer">
+            <span class="creator-node" onclick="openProfile('${item.author}', '${item.followers}', '${item.following}', '${item.subscription}')">${item.author}</span>
+            <span class="sub-badge">${item.subscription}</span>
+            <p>${item.description}</p>
+          </div>
+        `;
+        feed.appendChild(wrap);
+      });
+
+      setupAutoplay();
+    }
+
+    function setupAutoplay() {
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          const vid = e.target.querySelector('video');
+          if (e.isIntersecting) {
+            vid.play().catch(() => {});
+          } else {
+            vid.pause();
+          }
+        });
+      }, { threshold: 0.6 });
+
+      document.querySelectorAll('.video-container').forEach(c => {
+        obs.observe(c);
+        c.addEventListener('click', (e) => {
+          if(e.target.tagName !== 'SPAN' && !e.target.classList.contains('action-btn') && !e.target.classList.contains('creator-node')) {
+            const v = c.querySelector('video');
+            v.muted = !v.muted;
+          }
+        });
+      });
+    }
+
+    function openProfile(name, followers, following, sub) {
+      document.getElementById('panel-name').innerText = name;
+      document.getElementById('panel-followers').innerText = followers;
+      document.getElementById('panel-following').innerText = following;
+      document.getElementById('panel-sub').innerText = sub;
+      togglePanel(true);
+    }
+
+    function togglePanel(show) {
+      const panel = document.getElementById('profile-panel');
+      if (show) panel.classList.add('active');
+      else panel.classList.remove('active');
+    }
+
+    initSamyaza();
+  </script>
+</body>
+</html>
